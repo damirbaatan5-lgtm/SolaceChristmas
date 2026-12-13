@@ -1,0 +1,138 @@
+name: SolaceChristmas
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Загрузка проекта
+        uses: actions/checkout@v4
+
+      - name: Установка Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Подготовка сайта
+        run: |
+          mkdir -p public
+
+          cat > public/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="ru">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>SolaceCraft — SolaceChristmas</title>
+          <style>
+          body {
+            margin:0;
+            min-height:100vh;
+            display:grid;
+            place-items:center;
+            background:radial-gradient(circle at top left,#442442,transparent 55%),
+            radial-gradient(circle at bottom right,#173e76,transparent 55%),#080d20;
+            color:white;
+            font-family:Arial,sans-serif;
+          }
+          main {
+            text-align:center;
+            background:#ffffff08;
+            border:1px solid #ffffff20;
+            border-radius:30px;
+            padding:45px 25px;
+            width:min(550px,80%);
+          }
+          h1 {
+            background:linear-gradient(90deg,#F08FDF,#7ABDFF);
+            background-clip:text;
+            color:transparent;
+            font-size:clamp(26px,6vw,44px);
+          }
+          p {color:#bed3f6;line-height:1.7}
+          .snow {font-size:75px;color:#a2e1ff}
+          a {
+            display:block;
+            padding:18px;
+            margin:25px 0;
+            border-radius:15px;
+            background:linear-gradient(90deg,#F08FDF,#7ABDFF);
+            color:#101530;
+            text-decoration:none;
+            font-weight:bold;
+          }
+          .waiting {
+            background:#ffffff10;
+            padding:18px;
+            border-radius:15px;
+            color:#ffb9eb;
+          }
+          </style>
+          </head>
+          <body>
+          <main>
+          <div class="snow">❄</div>
+          <div>S O L A C E C R A F T</div>
+          <h1>SolaceChristmas</h1>
+          <p>Новогоднее приключение 2026</p>
+          <p>🎄 212 648 ресурсов<br>
+          ✦ 77 материалов<br>
+          ✦ 18 персонажей<br>
+          ✦ 14 сюжетных заданий</p>
+          <p>Paper 1.21.11 · Java 21 · SQLite</p>
+          <div class="waiting" id="download">⏳ Плагин находится в разработке</div>
+          <p>25 декабря 2026 · 18:00</p>
+          </main>
+          </body>
+          </html>
+          EOF
+
+      - name: Сборка плагина при наличии исходников
+        if: hashFiles('pom.xml') != ''
+        run: |
+          if [ -f generate_materials.py ]; then
+            python3 generate_materials.py
+          fi
+
+          if [ -f generate_npcs.py ]; then
+            python3 generate_npcs.py
+          fi
+
+          mvn -B clean verify
+          test -f target/SolaceChristmas.jar
+
+          cp target/SolaceChristmas.jar public/
+
+          sed -i 's|<div class="waiting" id="download">.*</div>|<a href="SolaceChristmas.jar" download>↓ Скачать SolaceChristmas.jar</a>|' public/index.html
+
+      - name: Настройка GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Загрузка сайта
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Публикация сайта
+        id: deployment
+        uses: actions/deploy-pages@v4
